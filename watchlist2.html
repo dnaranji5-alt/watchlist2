@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Stock Watchlist</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+        
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Glass Header */
+        .glass-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="glass-header sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 py-3">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                
+                <!-- Logo & Title -->
+                <div class="flex items-center justify-between w-full md:w-auto">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm shadow-blue-200">
+                            <i data-lucide="bar-chart-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-bold text-lg leading-tight text-slate-900">Market<span class="text-blue-600">Dash</span></h1>
+                            <p class="text-[11px] text-slate-500 font-medium tracking-wide">REAL-TIME ANALYTICS</p>
+                        </div>
+                    </div>
+                    <!-- Settings Toggle (Mobile) -->
+                    <button onclick="toggleSettings()" class="md:hidden p-2 text-slate-400 hover:text-blue-600 rounded-lg active:bg-slate-100">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                
+                <!-- Search & Actions -->
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <form id="add-form" class="relative group w-full md:w-auto flex-1">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors"></i>
+                        <input 
+                            type="text" 
+                            id="symbol-input" 
+                            placeholder="Add Symbol (e.g. NVDA)" 
+                            class="w-full md:w-72 pl-10 pr-10 py-2.5 bg-slate-100 border border-slate-200 focus:bg-white focus:border-blue-500 rounded-xl text-sm outline-none transition-all uppercase font-semibold placeholder:font-normal placeholder:normal-case shadow-sm"
+                        >
+                        <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-white rounded-lg shadow-sm border border-slate-200 text-slate-400 hover:text-blue-600 hover:border-blue-200 transition-all">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </form>
+                    
+                    <!-- Settings Toggle (Desktop) -->
+                    <button onclick="toggleSettings()" class="hidden md:block p-2.5 bg-white border border-slate-200 text-slate-400 hover:text-blue-600 hover:border-blue-200 rounded-xl shadow-sm transition-all" title="API Settings">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Settings Panel (Hidden) -->
+        <div id="settings-panel" class="hidden border-t border-slate-100 bg-slate-50/50 px-4 py-4 animate-in slide-in-from-top-2 duration-200">
+            <div class="max-w-5xl mx-auto flex flex-col md:flex-row items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-2 w-full md:w-auto">
+                    <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                    <span class="text-xs font-bold text-slate-700 whitespace-nowrap">API Configuration</span>
+                </div>
+                <input type="text" id="api-key-input" class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none transition-all font-mono text-slate-600" placeholder="Enter custom FMP API Key">
+                <div class="flex gap-2 w-full md:w-auto">
+                    <button onclick="saveApiKey()" class="flex-1 md:flex-none text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-medium transition-colors shadow-sm shadow-blue-200">Save Key</button>
+                    <button onclick="resetApiKey()" class="flex-1 md:flex-none text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-4 py-2 rounded-lg border border-slate-200 transition-colors">Reset Default</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl mx-auto px-4 py-6 w-full">
+        
+        <!-- Status Bar -->
+        <div class="flex justify-between items-center mb-5 px-1">
+            <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Your Watchlist</h2>
+                <span id="count-badge" class="bg-slate-200 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="refresh-indicator" class="text-xs text-slate-500 font-medium flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+                <span class="relative flex h-2 w-2">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                Live Data
+            </div>
+        </div>
+
+        <!-- Grid Container -->
+        <div id="grid-container" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Cards injected here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex flex-col items-center justify-center py-24 text-center">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-4 transform hover:scale-105 transition-transform duration-300">
+                <i data-lucide="layers" class="w-12 h-12 text-blue-300"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-800">Your watchlist is empty</h3>
+            <p class="text-slate-500 max-w-xs mx-auto mt-2 text-sm leading-relaxed">Search for a symbol above (like <span class="font-mono text-slate-700 bg-slate-200 px-1 rounded">AAPL</span>) to track price, fundamentals, and momentum.</p>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-white py-8 mt-auto">
+        <div class="max-w-5xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2 text-slate-400">
+                <i data-lucide="database" class="w-4 h-4"></i>
+                <p class="text-xs font-medium">Data provided by Financial Modeling Prep</p>
+            </div>
+            <button onclick="clearWatchlist()" class="text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-lg font-medium transition-colors flex items-center gap-2">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear All Stocks
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // CONFIGURATION
+        const DEFAULT_API_KEY = 'gEZA1HnJ4wGa3bbLcjBluU43hr3T8GKs'; 
+        const BASE_URL = 'https://financialmodelingprep.com/stable';
+        
+        // STATE
+        let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['AAPL', 'NVDA', 'TSLA', 'AMZN', 'MSFT', 'GOOGL'];
+        let apiKey = localStorage.getItem('custom_api_key') || DEFAULT_API_KEY;
+        let stockData = {}; 
+
+        // DOM ELEMENTS
+        const els = {
+            grid: document.getElementById('grid-container'),
+            input: document.getElementById('symbol-input'),
+            form: document.getElementById('add-form'),
+            empty: document.getElementById('empty-state'),
+            refresh: document.getElementById('refresh-indicator'),
+            settings: document.getElementById('settings-panel'),
+            apiKeyInput: document.getElementById('api-key-input'),
+            countBadge: document.getElementById('count-badge')
+        };
+
+        // --- CORE FUNCTIONS ---
+
+        async function fetchStockData(symbol) {
+            try {
+                // Endpoints
+                const u = (ep, params='') => `${BASE_URL}/${ep}?symbol=${symbol}&apikey=${apiKey}${params}`;
+
+                // Parallel Fetching
+                const [changeRes, quoteRes, incomeRes, cashFlowRes, balanceSheetRes] = await Promise.allSettled([
+                    fetch(u('stock-price-change')),
+                    fetch(u('quote')),
+                    fetch(u('income-statement', '&period=quarter&limit=4')),
+                    fetch(u('cash-flow-statement', '&period=quarter&limit=4')),
+                    fetch(u('balance-sheet-statement', '&period=quarter&limit=1'))
+                ]);
+
+                // Initial Objects
+                let changes = {};
+                let quote = { price: null, name: symbol, marketCap: null, priceAvg50: null };
+                let epsData = { recent: null, ttm: null };
+                let fcfData = { recent: null, ttm: null };
+                let bsData = { debt: null, cash: null };
+
+                // 1. Process Performance
+                if (changeRes.status === 'fulfilled') {
+                    const data = await changeRes.value.json();
+                    if (data && data[0]) changes = data[0];
+                }
+
+                // 2. Process Quote
+                if (quoteRes.status === 'fulfilled') {
+                    const data = await quoteRes.value.json();
+                    if (data && data[0]) {
+                        quote = {
+                            price: data[0].price,
+                            name: data[0].name,
+                            marketCap: data[0].marketCap,
+                            priceAvg50: data[0].priceAvg50
+                        };
+                        // Fallback change data
+                        if(Object.keys(changes).length === 0) changes = { '1D': data[0].changesPercentage };
+                    }
+                }
+
+                // 3. Process EPS (Income Statement)
+                if (incomeRes.status === 'fulfilled') {
+                    const data = await incomeRes.value.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        epsData.recent = data[0].eps;
+                        // Calculate TTM (Sum last 4 quarters available)
+                        const limit = Math.min(data.length, 4);
+                        epsData.ttm = data.slice(0, limit).reduce((sum, q) => sum + (q.eps || 0), 0);
+                    }
+                }
+
+                // 4. Process FCF (Cash Flow Statement)
+                if (cashFlowRes.status === 'fulfilled') {
+                    const data = await cashFlowRes.value.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        fcfData.recent = data[0].freeCashFlow;
+                        // Calculate TTM
+                        const limit = Math.min(data.length, 4);
+                        fcfData.ttm = data.slice(0, limit).reduce((sum, q) => sum + (q.freeCashFlow || 0), 0);
+                    }
+                }
+
+                // 5. Process Balance Sheet (Debt & Cash)
+                if (balanceSheetRes.status === 'fulfilled') {
+                    const data = await balanceSheetRes.value.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        bsData.debt = data[0].totalDebt;
+                        bsData.cash = data[0].cashAndCashEquivalents;
+                    }
+                }
+
+                return { symbol, changes, quote, epsData, fcfData, bsData, timestamp: Date.now() };
+
+            } catch (error) {
+                console.error(`Error fetching ${symbol}`, error);
+                return { symbol, error: true };
+            }
+        }
+
+        async function updateDashboard() {
+            setRefreshStatus(true);
+            els.countBadge.textContent = watchlist.length;
+
+            if (watchlist.length === 0) {
+                renderGrid();
+                setRefreshStatus(false);
+                return;
+            }
+
+            const promises = watchlist.map(sym => fetchStockData(sym));
+            const results = await Promise.all(promises);
+            
+            results.forEach(res => { stockData[res.symbol] = res; });
+
+            renderGrid();
+            setRefreshStatus(false);
+        }
+
+        // --- RENDERING ---
+
+        function renderGrid() {
+            els.grid.innerHTML = '';
+            
+            if (watchlist.length === 0) {
+                els.empty.classList.remove('hidden');
+                return;
+            }
+            els.empty.classList.add('hidden');
+
+            watchlist.forEach(symbol => {
+                const data = stockData[symbol];
+                const card = createCard(symbol, data);
+                els.grid.appendChild(card);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function createCard(symbol, data) {
+            const div = document.createElement('div');
+            div.className = "bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:border-blue-200 transition-all duration-300 p-5 fade-in relative group overflow-hidden";
+            
+            // Delete Button
+            const delBtn = document.createElement('button');
+            delBtn.className = "absolute top-4 right-4 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-all duration-200 p-1 bg-slate-50 rounded-md hover:bg-rose-50";
+            delBtn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
+            delBtn.onclick = () => removeSymbol(symbol);
+            div.appendChild(delBtn);
+
+            if (!data || data.error) {
+                div.innerHTML += `
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-lg text-slate-800">${symbol}</h3>
+                        <span class="text-xs text-rose-500 font-bold bg-rose-50 px-2 py-1 rounded-md border border-rose-100">Load Error</span>
+                    </div>
+                    <div class="h-24 bg-slate-50/50 rounded-xl flex items-center justify-center text-slate-400 text-sm border border-slate-100 border-dashed">
+                        Data unavailable
+                    </div>
+                `;
+                return div;
+            }
+
+            // Destructure Data
+            const { quote, changes, epsData, fcfData, bsData, timestamp } = data;
+            
+            // Format Helpers
+            const fmt$ = (n) => n !== null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n) : '--';
+            const fmtCompact = (n) => n !== null ? new Intl.NumberFormat('en-US', { notation: "compact", maximumFractionDigits: 1 }).format(n) : '--';
+            const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+
+            // Color Helpers
+            const getValColor = (val) => {
+                if(val === null) return 'text-slate-400';
+                return val < 0 ? 'text-rose-600' : 'text-slate-700';
+            };
+
+            // 1. Header Section
+            const header = `
+                <div class="flex justify-between items-start mb-5 relative z-10">
+                    <div>
+                        <h3 class="font-bold text-xl text-slate-900 tracking-tight">${symbol}</h3>
+                        <div class="text-xs text-slate-500 font-medium truncate max-w-[160px]">${quote.name || symbol}</div>
+                    </div>
+                    <div class="text-right pr-8">
+                        <div class="font-bold text-2xl text-slate-900 tracking-tight">${fmt$(quote.price)}</div>
+                        <div class="text-[10px] text-slate-400 font-bold uppercase flex items-center justify-end gap-1">
+                            Price <span class="font-normal opacity-60">(${timeStr})</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 2. Fundamental Stats Grid
+            const statItem = (label, val, colorClass = 'text-slate-700') => `
+                <div class="flex items-center justify-between bg-slate-50/80 px-3 py-2 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">${label}</span>
+                    <span class="text-xs font-bold ${colorClass}">${val}</span>
+                </div>
+            `;
+
+            const statsRow = `
+                <div class="grid grid-cols-2 gap-2 mb-5">
+                    ${statItem('Mkt Cap', fmtCompact(quote.marketCap))}
+                    ${statItem('50D Avg', fmt$(quote.priceAvg50))}
+                    
+                    ${statItem('Cash (Q)', fmtCompact(bsData.cash))}
+                    ${statItem('Debt (Q)', fmtCompact(bsData.debt))}
+
+                    ${statItem('EPS (Q)', epsData.recent?.toFixed(2) ?? '--', getValColor(epsData.recent))}
+                    ${statItem('EPS (TTM)', epsData.ttm?.toFixed(2) ?? '--', getValColor(epsData.ttm))}
+                    
+                    ${statItem('FCF (Q)', fmtCompact(fcfData.recent), getValColor(fcfData.recent))}
+                    ${statItem('FCF (TTM)', fmtCompact(fcfData.ttm), getValColor(fcfData.ttm))}
+                </div>
+            `;
+
+            // 3. Performance Grid
+            const timeframes = [
+                { k: '1D', l: '1 Day' }, { k: '5D', l: '1 Week' }, { k: '1M', l: '1 Month' },
+                { k: '6M', l: '6 Mo' },  { k: 'ytd', l: 'YTD' },   { k: '3Y', l: '3 Yr' }
+            ];
+
+            let perfHTML = '<div class="grid grid-cols-6 gap-1 md:gap-2 pt-4 border-t border-slate-100">';
+            timeframes.forEach(tf => {
+                const val = changes[tf.k];
+                const str = val !== undefined ? `${val > 0 ? '+' : ''}${val.toFixed(0)}%` : '-';
+                
+                // Detailed Color Classes
+                let bg = 'bg-slate-50 text-slate-400';
+                if (val > 0) bg = 'bg-emerald-50 text-emerald-700 border border-emerald-100';
+                if (val < 0) bg = 'bg-rose-50 text-rose-700 border border-rose-100';
+
+                perfHTML += `
+                    <div class="flex flex-col items-center justify-center p-1.5 rounded-lg ${bg} h-14">
+                        <span class="text-[9px] font-bold uppercase opacity-70 mb-0.5">${tf.l}</span>
+                        <span class="text-[11px] font-bold leading-none">${str}</span>
+                    </div>
+                `;
+            });
+            perfHTML += '</div>';
+
+            div.innerHTML += header + statsRow + perfHTML;
+            return div;
+        }
+
+        // --- UI UTILITIES ---
+
+        function setRefreshStatus(loading) {
+            if (loading) {
+                els.refresh.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-blue-500"></i> Updating`;
+            } else {
+                els.refresh.innerHTML = `
+                <span class="relative flex h-2 w-2">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                Live Data`;
+            }
+            lucide.createIcons();
+        }
+
+        function toggleSettings() {
+            els.settings.classList.toggle('hidden');
+            els.apiKeyInput.value = apiKey;
+        }
+
+        function saveApiKey() {
+            const val = els.apiKeyInput.value.trim();
+            if (val) {
+                apiKey = val;
+                localStorage.setItem('custom_api_key', val);
+                alert('Success: API Key Saved.');
+                toggleSettings();
+                updateDashboard();
+            }
+        }
+
+        function resetApiKey() {
+            if(confirm('Restore default API Key?')) {
+                localStorage.removeItem('custom_api_key');
+                apiKey = DEFAULT_API_KEY;
+                toggleSettings();
+                updateDashboard();
+            }
+        }
+
+        function addSymbol(symbol) {
+            const sym = symbol.toUpperCase().trim();
+            if (sym && !watchlist.includes(sym)) {
+                watchlist.unshift(sym); // Add to top
+                localStorage.setItem('watchlist', JSON.stringify(watchlist));
+                updateDashboard();
+            }
+        }
+
+        function removeSymbol(symbol) {
+            watchlist = watchlist.filter(s => s !== symbol);
+            localStorage.setItem('watchlist', JSON.stringify(watchlist));
+            renderGrid();
+        }
+
+        function clearWatchlist() {
+            if(confirm('Are you sure you want to clear your entire watchlist?')) {
+                watchlist = [];
+                localStorage.removeItem('watchlist');
+                renderGrid();
+                els.countBadge.textContent = 0;
+            }
+        }
+
+        // --- INIT ---
+        els.form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            addSymbol(els.input.value);
+            els.input.value = '';
+        });
+
+        updateDashboard();
+        setInterval(updateDashboard, 60000); // 60s Refresh
+        lucide.createIcons();
+    </script>
+</body>
+</html>
